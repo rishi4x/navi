@@ -1,0 +1,15 @@
+{
+  "name": "navigator-agent-helper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/cli.js",
+    "test-connection": "node tools/test-connection.js"
+  },
+  "dependencies": {
+    "chalk": "^5.3.0",
+    "readline-sync": "^1.4.10",
+    "ws": "^8.18.0"
+  }
+}

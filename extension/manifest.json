@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Navi",
+  "version": "0.0.1",
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "tabs",
+    "scripting",
+    "webNavigation",
+    "storage",
+    "alarms",
+    "offscreen",
+    "debugger"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_title": "Open Navi"
+  },
+  "background": {
+    "service_worker": "src/background.ts",
+    "type": "module"
+  }
+}

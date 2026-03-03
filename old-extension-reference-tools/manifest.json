@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Navigator Agent Helper",
+  "version": "0.1.0",
+  "description": "Expose simple DOM tools over WebSocket for an external controller (Electron/CLI).",
+  "permissions": [
+    "scripting",
+    "tabs",
+    "webNavigation",
+    "activeTab",
+    "storage",
+    "alarms",
+    "offscreen",
+    "debugger"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/service_worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Navigator Agent Helper"
+  }
+}
