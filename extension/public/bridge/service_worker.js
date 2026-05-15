@@ -1,5 +1,7 @@
 // Background service worker: RPC router + tab tooling, with offscreen WS bridge
 
+const DEFAULT_WS_URL = 'ws://127.0.0.1:8787/extension';
+
 // Ensure the offscreen document exists to host the persistent WebSocket.
 async function ensureOffscreenDocument() {
   try {
@@ -16,7 +18,7 @@ async function ensureOffscreenDocument() {
     }
     console.log('[NAH] Creating offscreen document...');
     await chrome.offscreen.createDocument({
-      url: chrome.runtime.getURL('src/offscreen.html'),
+      url: chrome.runtime.getURL('bridge/offscreen.html'),
       reasons: ['IFRAME_SCRIPTING'],
       justification: 'Maintain persistent WebSocket bridge for external controller',
     });
@@ -34,7 +36,7 @@ async function registerPersistentDomTools() {
     if (!chrome.scripting?.registerContentScripts) return;
     await chrome.scripting.registerContentScripts([{
       id: 'nah_dom_tools',
-      js: ['src/rich_text.js', 'src/dom_tools.js'],
+      js: ['bridge/rich_text.js', 'bridge/dom_tools.js'],
       matches: ['<all_urls>'],
       allFrames: true,
       runAt: 'document_start',
@@ -45,6 +47,17 @@ async function registerPersistentDomTools() {
     console.log('[NAH] Registered persistent DOM tools content scripts');
   } catch (e) {
     console.log('[NAH] Failed to register content scripts:', e);
+  }
+}
+
+async function ensureDefaultWsUrl() {
+  try {
+    const { wsUrl } = await chrome.storage.local.get(['wsUrl']);
+    if (!wsUrl) {
+      await chrome.storage.local.set({ wsUrl: DEFAULT_WS_URL });
+    }
+  } catch (e) {
+    console.log('[NAH] Failed to ensure default WS URL:', e);
   }
 }
 
@@ -123,7 +136,7 @@ async function ensureDomToolsInjected(tabId) {
   await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
     world: 'ISOLATED',
-    files: ['src/rich_text.js', 'src/dom_tools.js']
+    files: ['bridge/rich_text.js', 'bridge/dom_tools.js']
   });
 }
 
@@ -183,7 +196,7 @@ async function runDomInTab(tabId, tool, args, options = {}) {
       await chrome.scripting.executeScript({
         target: reinjectTarget,
         world: 'ISOLATED',
-        files: ['src/rich_text.js', 'src/dom_tools.js']
+        files: ['bridge/rich_text.js', 'bridge/dom_tools.js']
       });
       // Re-run for the reinjected frames only to refresh their results
       if (allFrames) {
@@ -263,7 +276,7 @@ async function handleRpc(msg) {
         await chrome.storage.local.set({ wsUrl: url });
         console.log('[NAH] Updated WS URL to:', url);
         // Tell offscreen to update WS URL immediately
-        chrome.runtime.sendMessage({ type: 'control', action: 'update_ws_url', url }).catch((e) => {
+        chrome.runtime.sendMessage({ type: 'control', action: 'update_ws_url', url, from: 'service_worker' }).catch((e) => {
           console.log('[NAH] Failed to notify offscreen:', e);
         });
       }
@@ -369,7 +382,7 @@ chrome.runtime.onMessage.addListener(async (msg, _sender, _sendResponse) => {
   if (msg.type === 'get_ws_url') {
     // Return the stored WebSocket URL to the offscreen document
     const { wsUrl } = await chrome.storage.local.get(['wsUrl']);
-    return { wsUrl: wsUrl || 'ws://127.0.0.1:8787' };
+    return { wsUrl: wsUrl || DEFAULT_WS_URL };
   }
 
   if (msg.type === 'rpc_incoming') {
@@ -378,6 +391,14 @@ chrome.runtime.onMessage.addListener(async (msg, _sender, _sendResponse) => {
     console.log('[NAH] RPC response:', response);
     // forward back to offscreen for websocket send
     chrome.runtime.sendMessage({ type: 'rpc_outgoing', payload: response }).catch(() => {});
+  } else if (msg.type === 'control' && msg.action === 'update_ws_url') {
+    const nextUrl = msg.url;
+    if (nextUrl) {
+      await chrome.storage.local.set({ wsUrl: nextUrl });
+      if (msg.from !== 'service_worker') {
+        chrome.runtime.sendMessage({ type: 'control', action: 'update_ws_url', url: nextUrl, from: 'service_worker' }).catch(() => {});
+      }
+    }
   } else if (msg.type === 'ws_status') {
     console.log('[NAH] WebSocket status:', msg.ready ? 'connected' : 'disconnected');
     // ws ready state changes if needed in future
@@ -388,9 +409,9 @@ chrome.runtime.onMessage.addListener(async (msg, _sender, _sendResponse) => {
 
 // Lifecycle: keep offscreen alive and ready
 self.addEventListener('install', () => { self.skipWaiting(); });
-self.addEventListener('activate', () => { ensureOffscreenDocument(); registerPersistentDomTools(); });
-chrome.runtime.onStartup?.addListener(() => { ensureOffscreenDocument(); registerPersistentDomTools(); });
-chrome.runtime.onInstalled?.addListener(() => { ensureOffscreenDocument(); registerPersistentDomTools(); });
+self.addEventListener('activate', () => { ensureDefaultWsUrl(); ensureOffscreenDocument(); registerPersistentDomTools(); });
+chrome.runtime.onStartup?.addListener(() => { ensureDefaultWsUrl(); ensureOffscreenDocument(); registerPersistentDomTools(); });
+chrome.runtime.onInstalled?.addListener(() => { ensureDefaultWsUrl(); ensureOffscreenDocument(); registerPersistentDomTools(); });
 chrome.alarms?.create('offscreen-ensure', { periodInMinutes: 1 });
 chrome.alarms?.onAlarm.addListener((a) => { if (a.name === 'offscreen-ensure') ensureOffscreenDocument(); });
 chrome.tabs.onActivated.addListener(() => ensureOffscreenDocument());

@@ -1,5 +1,5 @@
 // Offscreen document: keeps a persistent WebSocket and relays messages to SW
-const DEFAULT_WS_URL = 'ws://127.0.0.1:8787';
+const DEFAULT_WS_URL = 'ws://127.0.0.1:8787/extension';
 let ws = null;
 let wsUrl = DEFAULT_WS_URL;
 let reconnectTimer = null;
@@ -97,5 +97,4 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 init();
-
 

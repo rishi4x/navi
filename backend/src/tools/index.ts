@@ -1,283 +1,216 @@
-import { Type } from "@google/genai"
+import { Type, type FunctionDeclaration, type Schema, type Tool } from '@google/genai';
 
-export const tools = [
-    {
-      functionDeclarations: [
-        {
-          name: 'list_tabs',
-          parameters: {
-            type: Type.OBJECT,
-            properties: {
-            },
-          },
+function stringSchema(description?: string): Schema {
+  return {
+    type: Type.STRING,
+    ...(description ? { description } : {}),
+  };
+}
+
+function numberSchema(description?: string): Schema {
+  return {
+    type: Type.NUMBER,
+    ...(description ? { description } : {}),
+  };
+}
+
+function booleanSchema(): Schema {
+  return {
+    type: Type.BOOLEAN,
+  };
+}
+
+function objectSchema(properties: Record<string, Schema>, required: string[] = []): Schema {
+  return {
+    type: Type.OBJECT,
+    properties,
+    ...(required.length > 0 ? { required } : {}),
+  };
+}
+
+const functionDeclarations: FunctionDeclaration[] = [
+  {
+    name: 'list_tabs',
+    description: 'List all open browser tabs.',
+    parameters: objectSchema({}, []),
+  },
+  {
+    name: 'open_url',
+    description: 'Open a URL in a new tab.',
+    parameters: objectSchema(
+      {
+        url: stringSchema('Destination URL to open.'),
+      },
+      ['url'],
+    ),
+  },
+  {
+    name: 'focus_tab',
+    description: 'Focus an existing browser tab by id.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema('The tab id to focus.'),
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'filter_dom',
+    description: 'Filter DOM elements by semantic fields.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        placeholder: stringSchema(),
+        name: stringSchema(),
+        role: stringSchema(),
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'collect_interactives',
+    description: 'Collect interactive elements on the page.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        category: {
+          type: Type.STRING,
+          enum: ['input', 'button'],
         },
-        {
-          name: 'open_url',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["url"],
-            properties: {
-              url: {
-                type: Type.STRING,
-                description: "Destination URL to open.",
-              },
-            },
-          },
+        term: stringSchema(),
+        skipVisibilityCheck: booleanSchema(),
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'click_element',
+    description: 'Click an element by handle reference.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+        frameId: numberSchema(),
+        behavior: {
+          type: Type.STRING,
+          enum: ['instant', 'smooth'],
         },
-        {
-          name: 'focus_tab',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-                description: "The tab id to focus.",
-              },
-            },
-          },
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'scroll_element_into_view',
+    description: 'Scroll an element into view by handle reference.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+        behavior: {
+          type: Type.STRING,
+          enum: ['instant', 'smooth'],
         },
-        {
-          name: 'filter_dom',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              placeholder: {
-                type: Type.STRING,
-              },
-              name: {
-                type: Type.STRING,
-              },
-              role: {
-                type: Type.STRING,
-              },
-            },
-          },
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'focus_element',
+    description: 'Focus an element by handle reference.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'type_text',
+    description: 'Type text into an editable element.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+        text: stringSchema(),
+        replace: booleanSchema(),
+        behavior: {
+          type: Type.STRING,
+          enum: ['instant', 'smooth'],
         },
-        {
-          name: 'collect_interactives',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              category: {
-                type: Type.STRING,
-                enum: ["input", "button"],
-              },
-              term: {
-                type: Type.STRING,
-              },
-              skipVisibilityCheck: {
-                type: Type.BOOLEAN,
-              },
-            },
-          },
+        delayMs: numberSchema(),
+      },
+      ['tabId', 'text'],
+    ),
+  },
+  {
+    name: 'press_key',
+    description: 'Dispatch a key press event.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+        key: stringSchema(),
+        code: stringSchema(),
+        altKey: booleanSchema(),
+        ctrlKey: booleanSchema(),
+        metaKey: booleanSchema(),
+        shiftKey: booleanSchema(),
+      },
+      ['tabId', 'key'],
+    ),
+  },
+  {
+    name: 'clear_element',
+    description: 'Clear text from an editable element.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'trusted_click_element',
+    description: 'Perform a trusted click using browser debugger input dispatch.',
+    parameters: objectSchema(
+      {
+        tabId: numberSchema(),
+        ref: stringSchema(),
+        elementRef: stringSchema(),
+        frameId: numberSchema(),
+        behavior: {
+          type: Type.STRING,
+          enum: ['instant', 'smooth'],
         },
-        {
-          name: 'click_element',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-              frameId: {
-                type: Type.NUMBER,
-              },
-              behavior: {
-                type: Type.STRING,
-                enum: ["instant", "smooth"],
-              },
-            },
-          },
-        },
-        {
-          name: 'scroll_element_into_view',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-              behavior: {
-                type: Type.STRING,
-                enum: ["instant", "smooth"],
-              },
-            },
-          },
-        },
-        {
-          name: 'focus_element',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-            },
-          },
-        },
-        {
-          name: 'type_text',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId", "text"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-              text: {
-                type: Type.STRING,
-              },
-              replace: {
-                type: Type.BOOLEAN,
-              },
-              behavior: {
-                type: Type.STRING,
-                enum: ["instant", "smooth"],
-              },
-              delayMs: {
-                type: Type.NUMBER,
-              },
-            },
-          },
-        },
-        {
-          name: 'press_key',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId", "key"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-              key: {
-                type: Type.STRING,
-              },
-              code: {
-                type: Type.STRING,
-              },
-              altKey: {
-                type: Type.BOOLEAN,
-              },
-              ctrlKey: {
-                type: Type.BOOLEAN,
-              },
-              metaKey: {
-                type: Type.BOOLEAN,
-              },
-              shiftKey: {
-                type: Type.BOOLEAN,
-              },
-            },
-          },
-        },
-        {
-          name: 'clear_element',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-            },
-          },
-        },
-        {
-          name: 'trusted_click_element',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["tabId"],
-            properties: {
-              tabId: {
-                type: Type.NUMBER,
-              },
-              ref: {
-                type: Type.STRING,
-              },
-              elementRef: {
-                type: Type.STRING,
-              },
-              frameId: {
-                type: Type.NUMBER,
-              },
-              behavior: {
-                type: Type.STRING,
-                enum: ["instant", "smooth"],
-              },
-            },
-          },
-        },
-        {
-          name: 'request_user_confirmation',
-          parameters: {
-            type: Type.OBJECT,
-            required: ["actionSummary"],
-            properties: {
-              actionSummary: {
-                type: Type.STRING,
-                description: "Short action summary in user-friendly language.",
-              },
-              toolName: {
-                type: Type.STRING,
-                description: "The tool name the agent is about to execute after approval.",
-              },
-              args: {
-                type: Type.OBJECT,
-                description: "The tool arguments that will be used if the user approves.",
-                properties: {
-                },
-              },
-            },
-          },
-        },
-      ],
-    }
-  ];
+      },
+      ['tabId'],
+    ),
+  },
+  {
+    name: 'request_user_confirmation',
+    description:
+      'Request explicit user approval before sensitive actions such as purchases, messages, or data submission.',
+    parameters: objectSchema(
+      {
+        actionSummary: stringSchema('Short action summary in user-friendly language.'),
+        toolName: stringSchema('The tool name that will execute after approval.'),
+        args: objectSchema({}, []),
+      },
+      ['actionSummary'],
+    ),
+  },
+];
+
+export const tools: Tool[] = [
+  {
+    functionDeclarations,
+  },
+];
